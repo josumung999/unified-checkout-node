@@ -6,30 +6,30 @@
 
 // common parameters
 const AuthenticationType = 'http_signature';
-const RunEnvironment = 'apitest.cybersource.com';
+const RunEnvironment = process.env.CYBERSOURCE_RUN_ENVIRONMENT || 'apitest.cybersource.com';
 
 
 // http_signature parameters
 //params for UC merchant or drop-in-ui
-const MerchantId = "ecoegh0002";
-const MerchantKeyId = "e22bd3c2-1abb-467c-8871-16b01d626c79";
-const MerchantSecretKey = "RRWWMLNszw9rWrDeXW1DJLnjogO0NBJtOABTnWTW1xY=";
+const MerchantId = process.env.CYBERSOURCE_MERCHANT_ID || '';
+const MerchantKeyId = process.env.CYBERSOURCE_MERCHANT_KEY_ID || '';
+const MerchantSecretKey = process.env.CYBERSOURCE_MERCHANT_SECRET_KEY || '';
 
 // jwt parameters
-const KeysDirectory = 'Resource';
-const KeyFileName = "ecoegh0002";
-const KeyAlias = "ecoegh0002";
-const KeyPass =  "ecoegh0002";
+const KeysDirectory = process.env.CYBERSOURCE_KEYS_DIRECTORY || 'Resource';
+const KeyFileName = process.env.CYBERSOURCE_KEY_FILE_NAME || '';
+const KeyAlias = process.env.CYBERSOURCE_KEY_ALIAS || '';
+const KeyPass = process.env.CYBERSOURCE_KEY_PASS || '';
 
 //meta key parameters
-const UseMetaKey = false;
-const PortfolioID = '';
+const UseMetaKey = process.env.CYBERSOURCE_USE_META_KEY === 'true';
+const PortfolioID = process.env.CYBERSOURCE_PORTFOLIO_ID || '';
 
 // logging parameters
-const EnableLog = true;
-const LogFileName = 'cybs';
-const LogDirectory = 'log';
-const LogfileMaxSize = '5242880'; //10 MB In Bytes
+const EnableLog = (process.env.CYBERSOURCE_ENABLE_LOG || 'true') === 'true';
+const LogFileName = process.env.CYBERSOURCE_LOG_FILE_NAME || 'cybs';
+const LogDirectory = process.env.CYBERSOURCE_LOG_DIRECTORY || 'log';
+const LogfileMaxSize = process.env.CYBERSOURCE_LOG_FILE_MAX_SIZE || '5242880'; //10 MB In Bytes
 const EnableMasking = true;
 
 /*

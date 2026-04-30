@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser');
 const logger = require('morgan');
 
 const fs = require('fs');
+require('dotenv').config();
 
 const indexRouter = require('./routes/index');
 const usersRouter = require('./routes/users');
@@ -277,9 +278,17 @@ app.post('/capture-context', function (req, res) {
         captureConext: data,
         decodedData: JSON.stringify(decodedData, null, 2)
       });
-    }).catch(({ error }) => {
-      console.error('\nError : ' + JSON.stringify(error));
-      res.send('Error : ' + JSON.stringify(error));
+    }).catch(({ error, response }) => {
+      const statusCode = response?.status || response?.statusCode || error?.status || null;
+      const responseBody = response?.text || response?.body || null;
+      const debugPayload = {
+        message: error?.message || 'Capture context request failed',
+        statusCode,
+        reason: error?.reason || null,
+        responseBody
+      };
+      console.error('\nCapture context error:', JSON.stringify(debugPayload, null, 2));
+      res.status(statusCode || 500).send('Error : ' + JSON.stringify(debugPayload));
     });
   }
   catch (error) {
