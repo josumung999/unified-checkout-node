@@ -1,0 +1,35 @@
+{
+  "targetOrigins": [
+    "https://localhost:3000"
+  ],
+  "allowedPaymentTypes": [
+    "PANENTRY"
+  ],
+  "locale": "en_US",
+  "country": "US",
+  "captureMandate": {
+    "billingType": "NONE",
+    "requestEmail": false,
+    "requestPhone": false,
+    "requestShipping": false,
+    "requestSaveCredentials": false
+  },
+  "completeMandate": {
+    "type": "AUTH",
+    "consumerAuthentication": "NONE",
+    "tms": {
+      "tokenCreate": true,
+      "tokenTypes": [
+        "instrumentIdentifier"
+      ]
+    }
+  },
+  "data": {
+    "orderInformation": {
+      "amountDetails": {
+        "totalAmount": "1.00",
+        "currency": "USD"
+      }
+    }
+  }
+}
