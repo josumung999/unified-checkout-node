@@ -13,7 +13,6 @@ const usersRouter = require('./routes/users');
 const {
   callCybersourceApi,
   createPayment,
-  getInstrumentIdentifier,
   parseCybersourceJson,
   parseResponseBody,
   buildCitPaymentBody,
@@ -21,7 +20,7 @@ const {
 } = require('./lib/cybersourceClient');
 const {
   extractCardMetadata,
-  mergeTmsInstrumentIdentifier,
+  enrichExtractedFromTms,
   readCards,
   writeCards,
   findCardById,
@@ -122,14 +121,27 @@ function buildSavedCardRecord(extracted) {
   };
 }
 
-function enrichCardFromTms(instrumentIdentifierId) {
-  return getInstrumentIdentifier(instrumentIdentifierId)
-    .then(({ data }) => ({ ok: true, data }))
-    .catch(({ error, response }) => ({
-      ok: false,
-      status: response?.status || response?.statusCode || error?.status || 500,
-      message: parseResponseBody(response)?.message || error?.message || 'TMS lookup failed',
-    }));
+function createUcSessionJwt(req, requestObj) {
+  const source =
+    requestObj ||
+    JSON.parse(
+      fs.readFileSync(
+        path.join(__dirname, './Data/default-uc-capture-context-request.json'),
+        'utf-8',
+      ),
+    );
+  const normalized = normalizeCaptureContextRequest(source);
+  const protocol = req.headers['x-forwarded-proto']?.split(',')[0].trim() || req.protocol;
+  normalized.targetOrigins = [`${protocol}://${req.get('host')}`];
+
+  return callCybersourceApi({
+    path: '/uc/v1/sessions',
+    method: 'POST',
+    body: normalized,
+    contentTypes: ['application/json;charset=utf-8'],
+    accepts: ['application/jwt'],
+    returnType: 'String',
+  });
 }
 
 function countSuccessfulPaymentsForCard(cardId) {
@@ -166,6 +178,23 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 
+app.get('/add-card', function (req, res) {
+  createUcSessionJwt(req)
+    .then(({ data }) => {
+      res.render('checkout', { captureContext: data });
+    })
+    .catch(({ error, response }) => {
+      const statusCode = response?.status || response?.statusCode || error?.status || 500;
+      const debugPayload = {
+        message: error?.message || 'Capture context request failed',
+        statusCode,
+        responseBody: response?.text || response?.body || null,
+      };
+      console.error('\nAdd card session error:', JSON.stringify(debugPayload, null, 2));
+      res.status(statusCode || 500).send('Error : ' + JSON.stringify(debugPayload));
+    });
+});
+
 app.get('/ucoverview', function (req, res) {
   try {
     const filePath = path.join(__dirname, './Data/default-uc-capture-context-request.json');
@@ -179,19 +208,7 @@ app.get('/ucoverview', function (req, res) {
 app.post('/capture-context', function (req, res) {
   try {
     const requestObj = JSON.parse(req.body.captureContextRequest);
-    const normalized = normalizeCaptureContextRequest(requestObj);
-    const protocol = req.headers['x-forwarded-proto']?.split(',')[0].trim() || req.protocol;
-    const requestOrigin = `${protocol}://${req.get('host')}`;
-    normalized.targetOrigins = [requestOrigin];
-
-    callCybersourceApi({
-      path: '/uc/v1/sessions',
-      method: 'POST',
-      body: normalized,
-      contentTypes: ['application/json;charset=utf-8'],
-      accepts: ['application/jwt'],
-      returnType: 'String',
-    })
+    createUcSessionJwt(req, requestObj)
       .then(({ data }) => {
         const decodedData = decodeJwtPayload(data);
         res.render('capture-context', {
@@ -288,22 +305,9 @@ app.post('/completePaymentResponse', function (req, res) {
       });
     };
 
-    return enrichCardFromTms(extracted.instrumentIdentifierId).then((tmsResult) => {
-      let tmsDebug = { instrumentIdentifierId: extracted.instrumentIdentifierId };
-      if (tmsResult.ok) {
-        extracted = mergeTmsInstrumentIdentifier(extracted, tmsResult.data);
-        tmsDebug = { ...tmsDebug, status: 'ok', state: tmsResult.data?.state || null };
-      } else {
-        tmsDebug = {
-          ...tmsDebug,
-          status: tmsResult.status,
-          warning:
-            'TMS could not load instrument identifier — pay may fail until token is visible in Business Center.',
-          message: tmsResult.message,
-        };
-      }
-      return finishSave(extracted, tmsDebug);
-    });
+    return enrichExtractedFromTms(extracted).then(({ extracted: enriched, debug: tmsDebug }) =>
+      finishSave(enriched, tmsDebug),
+    );
   } catch (error) {
     res.send('Error : ' + error);
   }
@@ -477,14 +481,16 @@ app.post('/pay', function (req, res) {
       });
   };
 
-  return enrichCardFromTms(instrumentIdentifierId).then((tmsResult) => {
-    const tmsDiagnostic = {
-      instrumentIdentifierId,
-      lookupOk: tmsResult.ok,
-      lookupStatus: tmsResult.ok ? 200 : tmsResult.status,
-    };
-
-    if (!tmsResult.ok && tmsResult.status === 404) {
+  return enrichExtractedFromTms({
+    instrumentIdentifierId,
+    paymentInstrumentId: card.paymentInstrumentId,
+    brand: card.brand,
+    last4: card.last4,
+    expMonth: card.expMonth,
+    expYear: card.expYear,
+  }).then(({ extracted: enriched, debug: tmsDiagnostic }) => {
+    const iiLookup = tmsDiagnostic.instrumentIdentifier;
+    if (iiLookup && !iiLookup.ok && iiLookup.status === 404) {
       return renderPayResult(404, {
         success: false,
         card,
@@ -507,21 +513,11 @@ app.post('/pay', function (req, res) {
       });
     }
 
-    if (tmsResult.ok) {
-      const enriched = mergeTmsInstrumentIdentifier(
-        {
-          instrumentIdentifierId,
-          paymentInstrumentId: card.paymentInstrumentId,
-          brand: card.brand,
-          last4: card.last4,
-          expMonth: card.expMonth,
-          expYear: card.expYear,
-        },
-        tmsResult.data,
-      );
-      card = updateCardById(cardId, buildCardRecordFromExtracted(enriched)) || { ...card, ...enriched };
-      tmsDiagnostic.tmsState = tmsResult.data?.state || null;
-    }
+    card =
+      updateCardById(cardId, buildCardRecordFromExtracted(enriched)) || {
+        ...card,
+        ...buildCardRecordFromExtracted(enriched),
+      };
 
     return runPayment(card, tmsDiagnostic);
   });
