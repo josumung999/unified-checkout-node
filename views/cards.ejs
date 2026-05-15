@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 <head>
     <title>Saved Cards</title>
     <meta charset="utf-8">
@@ -18,7 +17,10 @@
 <main role="main" class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2>Saved Cards</h2>
-        <a href="/ucoverview" class="btn btn-primary">Add Card</a>
+        <div>
+            <a href="/pay" class="btn btn-success me-2">Pay with Saved Card</a>
+            <a href="/ucoverview" class="btn btn-primary">Add Card</a>
+        </div>
     </div>
 
     <% if (!cards || cards.length === 0) { %>
@@ -28,16 +30,22 @@
     <% (cards || []).forEach(function(card) { %>
         <div class="card mb-3">
             <div class="card-body">
-                <h5 class="card-title mb-2"><%= card.brand || 'UNKNOWN' %> ending in <%= card.last4 || '****' %></h5>
+                <h5 class="card-title mb-2"><%= card.brand || 'UNKNOWN' %> ending in <%= card.last4 || '????' %></h5>
                 <p class="mb-1"><strong>Expiry:</strong> <%= card.expMonth || '--' %>/<%= card.expYear || '----' %></p>
-                <p class="mb-1"><strong>Instrument Identifier Token:</strong></p>
-                <pre class="p-2 bg-light border rounded"><%= card.instrumentIdentifierToken %></pre>
+                <p class="mb-1"><strong>Instrument Identifier ID:</strong></p>
+                <pre class="p-2 bg-light border rounded"><%= card.instrumentIdentifierId || card.instrumentIdentifierToken %></pre>
+                <% if (card.paymentInstrumentId) { %>
+                    <p class="mb-1"><strong>Payment Instrument ID:</strong> <%= card.paymentInstrumentId %></p>
+                <% } %>
                 <p class="mb-2"><strong>Created:</strong> <%= card.createdAt %></p>
 
-                <form action="/cards/delete" method="post">
-                    <input type="hidden" name="id" value="<%= card.id %>"/>
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                </form>
+                <div class="d-flex gap-2">
+                    <a href="/pay?cardId=<%= encodeURIComponent(card.id) %>" class="btn btn-success btn-sm">Pay with this card</a>
+                    <form action="/cards/delete" method="post" class="d-inline">
+                        <input type="hidden" name="id" value="<%= card.id %>"/>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                    </form>
+                </div>
             </div>
         </div>
     <% }) %>

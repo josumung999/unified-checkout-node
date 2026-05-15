@@ -26,8 +26,18 @@
         <h2>Card Vault Result</h2>
     </div>
     <div class="py-2 text-left">
+        <% if (typeof cardSaved !== 'undefined' && cardSaved) { %>
+            <div class="alert alert-success">Card saved to <code>Data/cards.json</code>.</div>
+            <% if (typeof tmsWarning !== 'undefined' && tmsWarning) { %>
+                <div class="alert alert-warning"><%= tmsWarning %></div>
+            <% } %>
+        <% } else { %>
+            <div class="alert alert-warning">
+                Complete response received, but no instrument identifier was extracted — card not saved.
+            </div>
+        <% } %>
         <p class="lead">
-            The embedded form has completed. If token extraction succeeded, the card is now saved locally.
+            The embedded form has completed. Saved cards can be charged from <a href="/pay">Pay with saved card</a>.
         </p>
     </div>
 

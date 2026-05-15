@@ -20,7 +20,8 @@
     "tms": {
       "tokenCreate": true,
       "tokenTypes": [
-        "instrumentIdentifier"
+        "instrumentIdentifier",
+        "paymentInstrument"
       ]
     }
   },

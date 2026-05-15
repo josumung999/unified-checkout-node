@@ -140,3 +140,4 @@ dist
 bin/server.key
 bin/server.cert
 Data/cards.json
+Data/payments.json
